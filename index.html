@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>旗幟應用示意產生器｜赤椿</title>
+<link rel="icon" href="tsubaki-white.png">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<style>
+  :root { --sumi: #232323; --tsubaki: #bc002e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Noto Sans TC", sans-serif; color: var(--sumi); background: #fff; }
+  header { background: var(--sumi); color: #fff; padding: 1rem 1.5rem; display: flex; align-items: center; gap: .75rem; }
+  header img { width: 36px; height: 36px; }
+  header h1 { font-size: 1.25rem; margin: 0; }
+  main { max-width: 1160px; margin: 0 auto; padding: 1.5rem; }
+  #drop { display: block; border: 2px dashed #bbb; border-radius: 8px; padding: 2.5rem 1rem; text-align: center; cursor: pointer; }
+  #drop.over, #drop:hover { border-color: var(--tsubaki); }
+  #drop input { display: none; }
+  .row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin: 1rem 0; }
+  #status { color: #666; }
+  #out { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; }
+  figure { margin: 0; }
+  figure img { width: 100%; aspect-ratio: 720 / 816; display: block; border-radius: 4px; background: #eee; }
+  figcaption { display: flex; justify-content: space-between; align-items: center; margin-top: .5rem; }
+  a.btn { background: var(--tsubaki); color: #fff; text-decoration: none; padding: .35rem .9rem; border-radius: 4px; font-size: .9rem; }
+  footer { max-width: 1160px; margin: 2rem auto; padding: 0 1.5rem; font-size: .8rem; color: #888; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<header><img src="tsubaki-white.png" alt=""><h1>旗幟應用示意產生器</h1></header>
+<main>
+  <label id="drop">選擇或拖放旗幟圖檔（PNG／JPG／SVG，橫式、靠旗桿側在左）<input type="file" accept="image/*"></label>
+  <div class="row">
+    <label><input type="checkbox" id="mark" checked> 加上浮水印</label>
+    <span id="status">載入中…</span>
+  </div>
+  <div id="out"></div>
+</main>
+<footer>
+  圖片只在你的瀏覽器裡產生，不會上傳。背景照片與布料材質出處：Poly Haven（CC0）、Pexels、WordPress Photos（CC0）。
+  ｜<a href="https://aka-tsubaki.github.io/vexillology/">赤椿 Vexillology</a>
+</footer>
+<script type="module">
+import { renderFlag, SIZE } from './render.js';
+
+const KINDS = { wave: '隨風飄揚', indoor: '室內懸掛', banner: '垂直懸掛' };
+const MARK_SIZE = 72, MARK_MARGIN = 20, MARK_OPACITY = 0.5;   // same as make-mockups.py
+const $ = s => document.querySelector(s), status = $('#status'), out = $('#out'), drop = $('#drop');
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const logo = await loadImg('tsubaki-white.png');
+status.textContent = '請選擇旗幟圖檔';
+
+// Scale the supersampled render back to SIZE and stamp the watermark, as make-mockups.py does.
+async function finish(dataUrl, mark) {
+  const [w, h] = SIZE, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.drawImage(await loadImg(dataUrl), 0, 0, w, h);
+  if (mark) { g.globalAlpha = MARK_OPACITY; g.drawImage(logo, w - MARK_SIZE - MARK_MARGIN, h - MARK_SIZE - MARK_MARGIN, MARK_SIZE, MARK_SIZE); }
+  return new Promise(ok => c.toBlob(ok, 'image/png'));
+}
+
+let busy = false;
+async function run(file) {
+  if (busy || !file) return;
+  busy = true; status.textContent = '產生中…'; out.replaceChildren();
+  const url = URL.createObjectURL(file), name = file.name.replace(/\.[^.]+$/, '');
+  try {
+    await new Promise(requestAnimationFrame);   // let the status paint before the GPU work blocks the page
+    const pics = await renderFlag(url);
+    for (const [k, label] of Object.entries(KINDS)) {
+      const href = URL.createObjectURL(await finish(pics[k], $('#mark').checked));
+      const fig = document.createElement('figure');
+      fig.innerHTML = `<img alt="${label}"><figcaption><span>${label}</span><a class="btn">下載</a></figcaption>`;
+      fig.querySelector('img').src = href;
+      Object.assign(fig.querySelector('a'), { href, download: `${name}-${k}.png` });
+      out.append(fig);
+    }
+    status.textContent = '完成';
+  } catch (e) {
+    status.textContent = '讀不到這張圖，請換一個檔案';
+    console.error(e);
+  } finally {
+    URL.revokeObjectURL(url); busy = false;
+  }
+}
+
+drop.querySelector('input').onchange = e => run(e.target.files[0]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); run(e.dataTransfer.files[0]); };
+</script>
+</body>
+</html>

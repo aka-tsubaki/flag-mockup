@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>flag mockup renderer</title>
+<!-- Driven by make-mockups.py: it serves this folder and the flag PNGs, then calls window.renderFlag().
+     The drawing is in render.js (shared with index.html, the standalone site). -->
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<script type="module">
+import { renderFlag } from './render.js';
+window.renderFlag = renderFlag;   // make-mockups.py calls this
+window.ready = true;
+</script>
+</body>
+</html>
